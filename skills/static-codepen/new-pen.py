@@ -182,8 +182,9 @@ def build_data(args) -> dict:
     data.setdefault("files", {})
     if not data["files"]:
         sys.exit("error: no files; pass --dir, --data, or --html/--css/--js")
-    if data["entry"] not in data["files"] and "LESSON.md" in data["files"] and not data["lesson_md"]:
-        data["lesson_md"] = data["files"]["LESSON.md"]
+    # lesson_md, if given, becomes a normal LESSON.md file (UI has no separate lesson panel).
+    if data.get("lesson_md"):
+        data["files"]["LESSON.md"] = data["lesson_md"]
     return data
 
 
@@ -268,7 +269,9 @@ TEMPLATE = r"""<!DOCTYPE html>
       background: var(--bg);
       display: flex;
       flex-direction: column;
+      height: 100%;
       min-height: 100dvh;
+      overflow: hidden;
     }
     button, textarea, .cm-editor { font: inherit; }
     button {
@@ -339,11 +342,11 @@ TEMPLATE = r"""<!DOCTYPE html>
     }
     .panel-hd .grow { flex: 1; }
     .tree {
-      flex: 0 1 auto;
+      flex: 1 1 auto;
       overflow: auto;
       padding: .35rem .25rem .6rem;
       font: 13px/1.4 var(--mono);
-      min-height: 120px;
+      min-height: 0;
     }
     .tree button {
       display: flex;
@@ -361,14 +364,6 @@ TEMPLATE = r"""<!DOCTYPE html>
     .tree button.active { background: var(--code-bg); color: var(--accent); }
     .tree .dir { color: var(--muted); font-weight: 650; padding: .25rem .4rem .1rem calc(.4rem + var(--d, 0) * 12px); }
     .tree .entry-mark { color: var(--muted); font-size: .75em; margin-left: .3rem; }
-    .lesson {
-      flex: 1 1 auto;
-      overflow: auto;
-      border-top: 1px solid var(--line);
-      min-height: 80px;
-    }
-    .lesson.collapsed .lesson-body { display: none; }
-    .lesson-body { padding: .7rem .75rem 1rem; }
     .tabs {
       display: flex;
       flex-wrap: nowrap;
@@ -396,6 +391,28 @@ TEMPLATE = r"""<!DOCTYPE html>
     .body { flex: 1; min-height: 0; position: relative; }
     .ed { position: absolute; inset: 0; display: none; }
     .ed.on { display: block; }
+    .ed-md.on { display: flex; flex-direction: column; }
+    .md-bar {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: .3rem;
+      padding: .25rem .45rem;
+      border-bottom: 1px solid var(--line);
+      flex: 0 0 auto;
+    }
+    .md-bar button { min-height: 28px; padding: .15rem .55rem; font-size: .75rem; font-weight: 650; }
+    .md-preview {
+      flex: 1;
+      min-height: 0;
+      overflow: auto;
+      padding: 1.15rem 1.4rem 2rem;
+      font-size: 1.02rem;
+      line-height: 1.65;
+    }
+    .md-source { flex: 1; min-height: 0; display: none; height: auto; }
+    .ed-md.source .md-preview { display: none; }
+    .ed-md.source .md-source { display: block; height: auto; }
     .ed textarea, .cm-wrap { width: 100%; height: 100%; }
     .ed textarea {
       border: 0;
@@ -434,20 +451,40 @@ TEMPLATE = r"""<!DOCTYPE html>
       border-radius: 0 8px 8px 0;
       font-size: .9rem;
     }
-    .prose h1, .prose h2, .prose h3 { line-height: 1.25; margin: 1.1em 0 .4em; letter-spacing: -.02em; }
-    .prose h1 { font-size: 1.15rem; margin-top: 0; }
-    .prose h2 { font-size: 1.02rem; }
-    .prose h3 { font-size: .95rem; }
-    .prose p, .prose ul, .prose ol { margin: 0 0 .7em; }
-    .prose ul, .prose ol { padding-left: 1.2em; }
+    .prose h1, .prose h2, .prose h3 { line-height: 1.25; margin: 1.15em 0 .45em; letter-spacing: -.02em; }
+    .prose h1 { font-size: 1.55rem; margin-top: 0; }
+    .prose h2 { font-size: 1.22rem; }
+    .prose h3 { font-size: 1.05rem; }
+    .prose p, .prose ul, .prose ol { margin: 0 0 .8em; }
+    .prose ul, .prose ol { padding-left: 1.25em; }
     .prose code { font: 85%/1.4 var(--mono); background: var(--code-bg); padding: .1em .35em; border-radius: 4px; }
-    .prose pre { background: var(--console-bg); color: var(--console-ink); padding: .7rem .75rem; border-radius: 8px; overflow: auto; }
+    .prose pre { background: var(--console-bg); color: var(--console-ink); padding: .75rem .85rem; border-radius: 8px; overflow: auto; }
     .prose pre code { background: none; color: inherit; padding: 0; }
     .prose a { color: var(--accent); }
+    .step-banner {
+      display: flex;
+      align-items: baseline;
+      gap: .45rem 1rem;
+      padding: .4rem .8rem;
+      background: var(--surface);
+      border-bottom: 1px solid var(--line);
+      flex: 0 0 auto;
+    }
+    .step-banner[hidden] { display: none; }
+    .step-banner-kicker {
+      flex: 0 0 auto;
+      font-size: .72rem;
+      font-weight: 700;
+      letter-spacing: .04em;
+      text-transform: uppercase;
+      color: var(--accent);
+    }
+    .step-banner p { margin: 0; font-size: .9rem; line-height: 1.4; }
     .footer {
-      padding: .35rem .8rem .5rem;
+      padding: .3rem .8rem .4rem;
       font-size: .78rem;
       color: var(--muted);
+      flex: 0 0 auto;
     }
     .toast {
       position: fixed; right: 1rem; bottom: 1rem;
@@ -460,10 +497,16 @@ TEMPLATE = r"""<!DOCTYPE html>
     .auto { display: flex; align-items: center; gap: .35rem; font-weight: 600; text-transform: none; letter-spacing: 0; color: var(--ink); cursor: pointer; }
     .auto input { accent-color: var(--accent); }
     .dirty { color: var(--warn); }
-    @media (max-width: 1100px) {
+    @media (max-width: 1024px) {
+      .top { gap: .35rem .55rem; padding: .4rem .65rem; }
+      .brand h1 { font-size: 1rem; }
+      .steps button { min-height: 32px; padding: .25rem .5rem; font-size: .85rem; }
+    }
+    /* iPad landscape (1024) stays 3-column so the markdown tab keeps full editor height. */
+    @media (max-width: 900px) {
       .workspace {
-        grid-template-columns: 180px minmax(0, 1fr);
-        grid-template-rows: minmax(200px, 1fr) minmax(220px, 1fr) minmax(110px, 22%);
+        grid-template-columns: 200px minmax(0, 1fr);
+        grid-template-rows: minmax(200px, 1fr) minmax(200px, 1fr) minmax(100px, 22%);
       }
       .col-files { grid-column: 1; grid-row: 1 / span 3; }
       .editors { grid-column: 2; grid-row: 1; }
@@ -472,8 +515,17 @@ TEMPLATE = r"""<!DOCTYPE html>
     }
     @media (max-width: 720px) {
       .workspace { display: flex; flex-direction: column; overflow: auto; }
-      .col-files, .editors, .preview { min-height: 240px; }
+      .col-files { min-height: 160px; max-height: 36vh; }
+      .editors, .preview { min-height: 240px; }
       .console { min-height: 130px; }
+      body { overflow: auto; }
+    }
+    @media (max-height: 800px) {
+      .workspace { padding: .4rem; gap: .4rem; }
+      .footer { padding: .2rem .7rem .3rem; font-size: .72rem; }
+    }
+    @media (max-height: 800px) and (min-width: 901px) {
+      .workspace { grid-template-rows: 1fr minmax(90px, 20%); }
     }
   </style>
 </head>
@@ -492,17 +544,14 @@ TEMPLATE = r"""<!DOCTYPE html>
       <button type="button" class="ghost" id="theme" aria-label="Toggle theme">Theme</button>
     </div>
   </header>
+  <div class="step-banner" id="step-banner" hidden>
+    <span class="step-banner-kicker" id="step-banner-kicker"></span>
+    <p id="step-banner-note"></p>
+  </div>
   <main class="workspace">
     <section class="panel col-files">
       <div class="panel-hd"><span class="grow">Files</span><span id="dirty" hidden class="dirty">edited</span></div>
       <nav class="tree" id="tree" aria-label="Project files"></nav>
-      <div class="lesson" id="lesson">
-        <div class="panel-hd"><span class="grow">Lesson</span><button type="button" class="ghost icon" id="toggle-lesson" aria-expanded="true">Hide</button></div>
-        <div class="lesson-body">
-          <div class="note" id="step-note" hidden></div>
-          <div class="prose" id="explain"></div>
-        </div>
-      </div>
     </section>
     <section class="panel editors">
       <div class="panel-hd">
@@ -530,9 +579,9 @@ TEMPLATE = r"""<!DOCTYPE html>
   {
     "title": "Untitled pen",
     "description": "",
-    "lesson_md": "Add files with `new-pen.py --dir` or edit this `pen-data` block.",
     "entry": "index.html",
     "files": {
+      "LESSON.md": "Add files with `new-pen.py --dir` or edit this `pen-data` block.\n",
       "index.html": "<!DOCTYPE html>\n<html>\n<head>\n  <meta charset=\"utf-8\">\n  <link rel=\"stylesheet\" href=\"styles.css\">\n</head>\n<body>\n  <h1>Hello</h1>\n  <script type=\"module\" src=\"main.js\">\u003c/script>\n</body>\n</html>\n",
       "styles.css": "body { font-family: system-ui, sans-serif; padding: 1.2rem; }\n",
       "main.js": "console.log('ready');\n"
@@ -557,11 +606,13 @@ TEMPLATE = r"""<!DOCTYPE html>
 
     const $ = (id) => document.getElementById(id);
     const originalFiles = Object.assign({}, data.files || {});
+    if (data.lesson_md && String(data.lesson_md) && originalFiles["LESSON.md"] == null) {
+      originalFiles["LESSON.md"] = data.lesson_md;
+    }
     const entry = data.entry || "index.html";
     const steps = Array.isArray(data.steps) ? data.steps : [];
     const title = data.title || "Static pen";
     const description = data.description || "";
-    const lessonMd = data.lesson_md || originalFiles["LESSON.md"] || "";
 
     let currentStep = steps.length ? 0 : -1;
     let files = {};
@@ -916,8 +967,12 @@ TEMPLATE = r"""<!DOCTYPE html>
       return "js";
     }
 
+    function isMd(path) {
+      return /\.md$/i.test(path || "");
+    }
+
     function langExt(path) {
-      if (!cmApi) return [];
+      if (!cmApi || isMd(path)) return [];
       const k = extLang(path);
       if (k === "html") return [cmApi.langHtml.html()];
       if (k === "css") return [cmApi.langCss.css()];
@@ -979,16 +1034,70 @@ TEMPLATE = r"""<!DOCTYPE html>
       };
     }
 
+    function mdModeOf(wrap) {
+      return wrap.classList.contains("source") ? "source" : "preview";
+    }
+
+    function setMdMode(wrap, mode) {
+      wrap.classList.toggle("source", mode === "source");
+      wrap.querySelectorAll(".md-bar button").forEach((b) => {
+        b.classList.toggle("active", b.dataset.mdMode === mode);
+      });
+      if (wrap.dataset.path === openFile) {
+        document.documentElement.dataset.penMdMode = mode;
+      }
+    }
+
+    function refreshMdPreview(wrap, value) {
+      const preview = wrap.querySelector(".md-preview");
+      if (preview) preview.innerHTML = renderMd(value);
+    }
+
     function ensureEditor(path) {
       if (editors[path]) return editors[path];
       const wrap = document.createElement("div");
-      wrap.className = "ed";
+      wrap.className = "ed" + (isMd(path) ? " ed-md" : "");
       wrap.dataset.path = path;
       const inner = document.createElement("div");
-      inner.className = "cm-wrap";
-      wrap.appendChild(inner);
+      inner.className = "cm-wrap" + (isMd(path) ? " md-source" : "");
+      if (isMd(path)) {
+        const bar = document.createElement("div");
+        bar.className = "md-bar";
+        bar.setAttribute("role", "toolbar");
+        bar.setAttribute("aria-label", "Markdown view");
+        [["preview", "Rendered"], ["source", "Source"]].forEach(([mode, label]) => {
+          const b = document.createElement("button");
+          b.type = "button";
+          b.dataset.mdMode = mode;
+          b.textContent = label;
+          if (mode === "preview") b.classList.add("active");
+          b.addEventListener("click", () => {
+            if (mode === "preview") refreshMdPreview(wrap, editors[path].get());
+            setMdMode(wrap, mode);
+          });
+          bar.appendChild(b);
+        });
+        const preview = document.createElement("div");
+        preview.className = "md-preview prose";
+        wrap.appendChild(bar);
+        wrap.appendChild(preview);
+        wrap.appendChild(inner);
+      } else {
+        wrap.appendChild(inner);
+      }
       $("ed-host").appendChild(wrap);
-      editors[path] = cmApi ? makeCm(inner, path) : makeTextarea(inner, path);
+      const raw = cmApi ? makeCm(inner, path) : makeTextarea(inner, path);
+      if (isMd(path)) {
+        refreshMdPreview(wrap, files[path] || "");
+        editors[path] = {
+          set(v) { raw.set(v); refreshMdPreview(wrap, v); },
+          get() { return raw.get(); },
+          setTheme: raw.setTheme ? (th) => raw.setTheme(th) : undefined,
+          destroy() { raw.destroy(); wrap.remove(); }
+        };
+      } else {
+        editors[path] = raw;
+      }
       return editors[path];
     }
 
@@ -1019,6 +1128,13 @@ TEMPLATE = r"""<!DOCTYPE html>
       [...$("ed-host").children].forEach((el) => {
         el.classList.toggle("on", el.dataset.path === openFile);
       });
+      document.documentElement.dataset.penOpen = openFile || "";
+      const activeEd = [...$("ed-host").children].find((el) => el.dataset.path === openFile);
+      if (activeEd && activeEd.classList.contains("ed-md")) {
+        document.documentElement.dataset.penMdMode = mdModeOf(activeEd);
+      } else {
+        delete document.documentElement.dataset.penMdMode;
+      }
       renderTree();
     }
 
@@ -1065,7 +1181,9 @@ TEMPLATE = r"""<!DOCTYPE html>
       dirty = true;
       $("dirty").hidden = false;
       $("editor-status").textContent = "edited";
-      scheduleOrRun();
+      const wrap = [...$("ed-host").children].find((el) => el.dataset.path === path);
+      if (wrap && wrap.classList.contains("ed-md")) refreshMdPreview(wrap, value);
+      if (!isMd(path)) scheduleOrRun();
     }
 
     function scheduleOrRun() {
@@ -1127,8 +1245,12 @@ TEMPLATE = r"""<!DOCTYPE html>
       currentStep = i;
       [...$("steps").children].forEach((b, n) => b.classList.toggle("active", n === i));
       const note = steps[i] && steps[i].note;
-      $("step-note").hidden = !note;
-      $("step-note").textContent = note || "";
+      const stepTitle = steps[i] && steps[i].title;
+      $("step-banner").hidden = !note;
+      $("step-banner-kicker").textContent = stepTitle
+        ? ("Step " + (i + 1) + " · " + stepTitle)
+        : ("Step " + (i + 1));
+      $("step-banner-note").textContent = note || "";
       if (!opts || !opts.keepEdits) {
         dirty = false;
         setFiles(originals(i), { silent: true });
@@ -1178,13 +1300,6 @@ TEMPLATE = r"""<!DOCTYPE html>
     $("theme").addEventListener("click", () => {
       applyTheme(document.documentElement.dataset.theme === "dark" ? "light" : "dark");
     });
-    $("toggle-lesson").addEventListener("click", () => {
-      const el = $("lesson");
-      el.classList.toggle("collapsed");
-      const on = !el.classList.contains("collapsed");
-      $("toggle-lesson").textContent = on ? "Hide" : "Show";
-      $("toggle-lesson").setAttribute("aria-expanded", on ? "true" : "false");
-    });
     document.addEventListener("keydown", (e) => {
       if ((e.metaKey || e.ctrlKey) && e.key === "Enter") { e.preventDefault(); run(); }
     });
@@ -1207,7 +1322,6 @@ TEMPLATE = r"""<!DOCTYPE html>
       $("title").textContent = title;
       $("desc").textContent = description;
       document.title = title;
-      $("explain").innerHTML = renderMd(lessonMd);
       if (steps.length) {
         $("steps").hidden = false;
         steps.forEach((step, i) => {
@@ -1238,14 +1352,15 @@ TEMPLATE = r"""<!DOCTYPE html>
         files = Object.assign({}, files, fromHash.files);
         dirty = true;
       }
-      if (files["App.jsx"]) openFile = "App.jsx";
-      else if (files["main.jsx"]) openFile = "main.jsx";
-      else if (files["main.js"]) openFile = "main.js";
-      else openFile = files[entry] != null ? entry : Object.keys(files)[0];
-      openTabs = [openFile];
-      if (openFile !== entry && files[entry]) openTabs.unshift(entry);
-      ensureEditor(openFile);
-      if (openTabs.includes(entry) && openFile !== entry) ensureEditor(entry);
+      openTabs = [];
+      if (files["LESSON.md"] != null) openTabs.push("LESSON.md");
+      if (files[entry] != null && !openTabs.includes(entry)) openTabs.push(entry);
+      if (!openTabs.length) {
+        const first = Object.keys(files)[0];
+        if (first) openTabs.push(first);
+      }
+      openFile = openTabs[0];
+      openTabs.forEach((p) => ensureEditor(p));
       updateDirty();
       renderTabs();
       if (steps.length && currentStep >= 0) selectStep(currentStep, { keepEdits: !!fromHash, silent: true });
