@@ -21,7 +21,7 @@ demo - [video]([https://www.loom.com/share/e4a9f544efd04fedb208311b66104fda](htt
 A live "agent OS board": a local web UI where a human watches an AI agent's work state as a kanban board and talks to the agent in context. Zero-dependency node server + `bridge-axi` CLI; any agent with shell access can drive it.
 
 ### 🖊️ [Static codepen](./skills/static-codepen)
-Turn example code into a didactic, CodePen-style page (file tree, editor tabs, live preview, console, lesson) and publish it to a shareable here.now or GitHub Pages URL. Multi-file pens with explicit imports and import maps; no hidden dependency injection.
+Turn example code into a didactic, CodePen-style page (file tree, editor tabs, live preview, console, lesson) as one self-contained HTML file that any static host can serve. Multi-file pens with explicit imports and import maps; no hidden dependency injection.
 
 ## Included Tools
 

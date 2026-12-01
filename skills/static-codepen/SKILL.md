@@ -1,23 +1,22 @@
 ---
 name: Static codepen
-description: Create a didactic, interactive multi-file static-pen page (file tree, editor tabs, live preview) for code you wrote and publish it to a shareable URL (here.now or GitHub Pages).
+description: Create a didactic, interactive multi-file static-pen page (file tree, editor tabs, live preview) for code you wrote as one self-contained HTML file that any static host can serve.
 ---
 
 # Static codepen
 
-Build one self-contained HTML page that looks like a tiny CodePen: a full-height **file tree**, **editor tabs**, a live preview, and a console. Then publish it and return the URL.
+Build one self-contained HTML page that looks like a tiny CodePen: a full-height **file tree**, **editor tabs**, a live preview, and a console. The result is one HTML file that any static hosting service can serve.
 
 Use this when you wrote (or are about to write) example code and want a shareable, interactive walkthrough — not when the user only wants a gist, a repo, or a static doc.
 
 ## Helpers
 
-This skill ships with three files next to this `SKILL.md`:
+This skill ships with two files next to this `SKILL.md`:
 
 - `new-pen.py` — instantiate a pen (the template is **embedded**, so this script is enough on its own)
 - `template.html` — the page shell; use `--template` if you are iterating on it
-- `publish.sh` — publish a folder and print the URL
 
-If those files are already in the same directory as this skill, use them. If you only have this `SKILL.md` (some skill stores drop helpers), copy `new-pen.py` and `publish.sh` from the [claudegoodies static-codepen folder](https://github.com/tonylampada/claudegoodies) (or save them from a checkout). `new-pen.py` does not need `template.html` unless you pass `--template`.
+If those files are already in the same directory as this skill, use them. If you only have this `SKILL.md` (some skill stores drop helpers), copy `new-pen.py` from the [claudegoodies static-codepen folder](https://github.com/tonylampada/claudegoodies) (or save them from a checkout). `new-pen.py` does not need `template.html` unless you pass `--template`.
 
 ## Workflow
 
@@ -32,21 +31,7 @@ If those files are already in the same directory as this skill, use them. If you
 
    `--data pen.json` also works (object with `title`, `description`, `lesson_md`, `files`, `entry`, `steps`). If `lesson_md` is set, it is materialized as the `LESSON.md` file. `--entry` defaults to `index.html`. Legacy `--html` / `--css` / `--js` still synthesize a tiny file set.
 5. Open `out/index.html`, confirm `LESSON.md` is the active rendered tab, click through the file tree and steps, confirm the preview and console, then **Reset**.
-6. Publish (URL on stdout, logs on stderr):
-
-       bash publish.sh out/ --title "..."
-       bash publish.sh out/ --slug existing-slug    # update a here.now site
-       bash publish.sh out/ --dry-run
-       bash publish.sh out/ --target gh-pages --repo owner/repo --slug my-pen
-       bash publish.sh out/ --target local
-
-7. Return the URL. If you published to here.now without an API key, say the link expires in 24 hours.
-
-## Publishing
-
-**here.now** is the default. Documented flow ([docs](https://here.now/docs), [skill](https://here.now/skill.md), [OpenAPI](https://here.now/openapi.json)): `POST /api/v1/publish` with a `files` array, `PUT` each file to the returned presigned URL, then `POST` the `finalizeUrl`. Official installer: `npx skills add heredotnow/skill --skill here-now -g`. Auth: `$HERENOW_API_KEY`, else `~/.herenow/credentials` (one line, the key). No key → anonymous site, 24h expiry. Update with `--slug`. If `https://here.now` times out, pass `--base-url https://api.here.now`. Pass `--client` as the agent platform name (`claude-code`, `grok-bot`, …). Never print the API key or claim token.
-
-**GitHub Pages:** `--target gh-pages --repo owner/repo --slug dest` prints `https://owner.github.io/repo/dest/`. **local:** prints `file://.../index.html`. Use `--dry-run` first if you are only testing.
+6. Hand over `out/index.html`. It is a single static file: put it on any static hosting service to share it.
 
 ## Didactic conventions
 
