@@ -1,0 +1,1 @@
+{ "title": "Fixed", "note": "With >=, a stack of 8 holds slots 0..7, so the ninth push is refused." }

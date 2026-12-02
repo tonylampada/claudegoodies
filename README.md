@@ -23,6 +23,9 @@ A live "agent OS board": a local web UI where a human watches an AI agent's work
 ### 🖊️ [Static codepen](./skills/static-codepen)
 Turn example code into a didactic, CodePen-style page (file tree, editor tabs, live preview, console, lesson) as one self-contained HTML file that any static host can serve. Multi-file pens with explicit imports and import maps; no hidden dependency injection.
 
+### 🧪 [Static devbox](./skills/static-devbox)
+"Lab in a tab": a mini project in Python, C, Lua or shell as one static HTML page with a file tree, editor tabs, a rendered lesson and a real Linux terminal (unkernel, Linux in WebAssembly) where the reader runs, edits and plays.
+
 ## Included Tools
 
 ### 📬 [AgentMail listener](./tools/agentmail-listen.md)
