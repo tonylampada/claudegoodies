@@ -106,7 +106,7 @@ def build_data(args) -> dict:
         data["steps"] = load_steps_dir(Path(args.steps_dir))
     if args.lesson:
         data["lesson_md"] = read_text(Path(args.lesson))
-    for key in ("title", "description", "run", "open", "image", "runtime"):
+    for key in ("title", "description", "run", "open", "image", "runtime", "net"):
         if getattr(args, key) is not None:
             data[key] = getattr(args, key)
     data.setdefault("title", "Untitled devbox")
@@ -131,7 +131,8 @@ def main() -> None:
     p.add_argument("--run", help="Command the Run button types into the terminal, e.g. 'python3 main.py'")
     p.add_argument("--open", help="File to open next to LESSON.md (default: the first file named in --run)")
     p.add_argument("--image", help="Disk image (manifest .json or .erofs), relative to --runtime or absolute")
-    p.add_argument("--runtime", help="Base URL of run-in-linux (default: jsDelivr, pinned tag)")
+    p.add_argument("--runtime", help="Base URL of run-in-linux (default: jsDelivr, pinned version)")
+    p.add_argument("--net", action="store_true", default=None, help="Let pip and npm install packages (registries only; default: no network)")
     p.add_argument("--data", help="Complete devbox.json; other flags override fields")
     p.add_argument("-o", "--output", required=True, help="Output HTML path")
     p.add_argument("--template", help="Use this template file instead of the embedded one")
@@ -448,8 +449,8 @@ TEMPLATE = r"""<!DOCTYPE html>
   <script type="module">
     // Runtime: run-in-linux (a thin wrapper on unkernel) and its disk image, from a CDN.
     // ?cdn=<base> points both at another copy (a local server while developing).
-    const RUNTIME = "https://cdn.jsdelivr.net/gh/tonylampada/run-in-linux@v0.1.0";
-    const DEFAULT_IMAGE = "images/pen-v1/pen-v1.json";
+    const RUNTIME = "https://cdn.jsdelivr.net/gh/tonylampada/run-in-linux@bb01569893e49bbc2adcceb02c34e260f79585b9";
+    const DEFAULT_IMAGE = "images/pen-v2/pen-v2.json";
     const PROJECT = "/home/user/project";
     const MAX_TEXT = 512 * 1024;
 
@@ -593,7 +594,7 @@ TEMPLATE = r"""<!DOCTYPE html>
         const p = (dir === "/" ? "" : dir) + "/" + name;
         const st = mem.stat(p);
         if (!st) continue;
-        if (st.type === "dir") walk(p, out);
+        if (st.type === "dir") { if (name !== "node_modules") walk(p, out); }  // installed packages stay out of the tree
         else if (st.type === "file") out.push([p.slice(1), st.size || 0]);
       }
       return out;
@@ -937,12 +938,13 @@ TEMPLATE = r"""<!DOCTYPE html>
       const [{ createLinux }, { MemoryFs }] = await Promise.all([import(runtime + "/src/index.js"), import("unkernel")]);
       mem = new MemoryFs();
       for (const [p, c] of Object.entries(files)) mem.writeFile("/" + p, c);
-      const linux = await createLinux({ image: imageUrl, mounts: { [PROJECT]: mem } });
+      // net: true lets pip and npm reach their registries through this page's fetch(); nothing else.
+      const linux = await createLinux({ image: imageUrl, net: data.net === true, mounts: { [PROJECT]: mem } });
       vm = linux.vm;
       mem.onChange(syncFromGuest);
       const who = await vm.exec("sh", ["-c", "test -d /usr/bin && . /etc/os-release && echo $PRETTY_NAME"]);
       const distro = who.stdout.trim() || "base system (busybox only)";
-      $("vm-status").textContent = distro + " · booted in " + ((performance.now() - t0) / 1000).toFixed(1) + " s";
+      $("vm-status").textContent = distro + " · booted in " + ((performance.now() - t0) / 1000).toFixed(1) + " s" + (data.net === true ? " · net: pip/npm only" : "");
       term.reset();
       await startShell();
       $("run").disabled = !runCmd;
