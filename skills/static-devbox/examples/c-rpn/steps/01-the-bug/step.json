@@ -1,0 +1,1 @@
+{ "title": "The bug", "note": "stack.c checks top > STACK_MAX instead of >=. Push nine numbers and watch it write past the array." }
