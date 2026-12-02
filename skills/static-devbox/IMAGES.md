@@ -9,6 +9,6 @@ Bake an image when the lesson needs Alpine packages beyond these (`make`, `gcc`,
 
 Host the image folder on a static host that answers Range requests with CORS (jsDelivr from a tagged GitHub repo, GitHub Pages, here.now), then pass `--image https://…/my-image/my-image.json`. Use the chunked manifest: it keeps files under jsDelivr's 20 MB limit and needs no exposed `Content-Range`.
 
-A bad image silently boots unkernel's base shell instead. Check the terminal header: it names the distro that booted.
+A bad image boots unkernel's busybox base instead; the page boots once more, then shows "image failed to load" in the terminal header. On success the header names the distro that booted.
 
 `--runtime` (or `?cdn=<base>` on the page URL, for local testing) points at another copy of run-in-linux; a relative `--image` resolves against it.

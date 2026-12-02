@@ -787,12 +787,18 @@
       const [{ createLinux }, { MemoryFs }] = await Promise.all([import(runtime + "/src/index.js"), import("unkernel")]);
       mem = new MemoryFs();
       for (const [p, c] of Object.entries(files)) mem.writeFile("/" + p, c);
-      // net: true lets pip and npm reach their registries through this page's fetch(); nothing else.
-      const linux = await createLinux({ image: imageUrl, net: data.net === true, mounts: { [PROJECT]: mem } });
+      // A failed image read (a cold CDN) silently boots unkernel's busybox base: boot once more, then give up.
+      let linux, distro = "";
+      for (let attempt = 0; attempt < 2 && !distro; attempt++) {
+        if (linux) await linux.close();
+        // net: true lets pip and npm reach their registries through this page's fetch(); nothing else.
+        linux = await createLinux({ image: imageUrl, net: data.net === true, mounts: { [PROJECT]: mem } });
+        const who = await linux.vm.exec("sh", ["-c", "test -d /usr/bin && . /etc/os-release && echo $PRETTY_NAME"]);
+        distro = who.stdout.trim();
+      }
+      if (!distro) { await linux.close(); throw new Error("image failed to load; reload the page"); }
       vm = linux.vm;
       mem.onChange(syncFromGuest);
-      const who = await vm.exec("sh", ["-c", "test -d /usr/bin && . /etc/os-release && echo $PRETTY_NAME"]);
-      const distro = who.stdout.trim() || "base system (busybox only)";
       $("vm-status").textContent = distro + " · booted in " + ((performance.now() - t0) / 1000).toFixed(1) + " s" + (data.net === true ? " · net: pip/npm only" : "");
       term.reset();
       await startShell();
