@@ -1,59 +1,39 @@
 ---
 name: Static codepen
-description: Create a didactic, interactive multi-file static-pen page (file tree, editor tabs, live preview) for code you wrote as one self-contained HTML file that any static host can serve.
+description: Build an interactive, shareable walkthrough of web code (HTML, CSS, JS, JSX/TS) you wrote: a tiny CodePen with file tree, editor tabs, rendered LESSON.md, live preview and console, as one self-contained HTML file any static host serves. For lessons that need a shell, compiler or non-JS language, use static-devbox.
 ---
 
 # Static codepen
 
-Build one self-contained HTML page that looks like a tiny CodePen: a full-height **file tree**, **editor tabs**, a live preview, and a console. The result is one HTML file that any static hosting service can serve.
-
-Use this when you wrote (or are about to write) example code and want a shareable, interactive walkthrough — not when the user only wants a gist, a repo, or a static doc.
+One self-contained HTML page that looks like a tiny CodePen: a full-height **file tree**, **editor tabs**, a live preview and a console.
 
 ## Helpers
 
-This skill ships with two files next to this `SKILL.md`:
+Next to this `SKILL.md`:
 
-- `new-pen.py` — instantiate a pen (the template is **embedded**, so this script is enough on its own)
-- `template.html` — the page shell; use `--template` if you are iterating on it
+- `new-pen.py` — instantiate a pen; the template is embedded, so the script stands alone. `--help` lists every flag.
+- `template.html` — the page shell; pass `--template` to iterate on it.
 
-If those files are already in the same directory as this skill, use them. If you only have this `SKILL.md` (some skill stores drop helpers), copy `new-pen.py` from the [claudegoodies static-codepen folder](https://github.com/tonylampada/claudegoodies) (or save them from a checkout). `new-pen.py` does not need `template.html` unless you pass `--template`.
+If you only have this `SKILL.md`, get `new-pen.py` from the [claudegoodies static-codepen folder](https://github.com/tonylampada/claudegoodies).
 
 ## Workflow
 
-1. Create a directory of files, with `index.html` as the entry. It must **explicitly** reference the others (`<link href="styles.css">`, `<script type="module" src="main.jsx">`). JS modules import each other with relative paths (`import { useDebounce } from './hooks/useDebounce.js'`). Bare specifiers (`react`) go in a visible `<script type="importmap">` in `index.html` or in an `importmap.json` file — never rely on hidden injection. CDN URLs are fine; no build step.
-2. Write a short lesson as `LESSON.md` in that directory (or pass `--lesson lesson.md`): what the idea is, how to play with the preview, what to notice. Mention the import map if you use one. `LESSON.md` is a normal file. It opens as the first tab on load, **rendered** in the editor area (full width), with a Rendered / Source toggle. Any other `.md` file works the same way. There is no separate lesson panel.
-3. Optional steps: a `--steps-dir` whose *immediate* subfolders are steps, sorted by name. A leading `NN-` is stripped for the title. Put `{title, note}` in `step.json` / `_step.json` / `meta.json` (not added as a pen file). Step notes appear in a slim banner under the step buttons. Other files in the subfolder **override** the base set (diff-friendly: only the files that change).
+1. Create a directory of files with `index.html` as the entry. It references the others **explicitly** (`<link href="styles.css">`, `<script type="module" src="main.jsx">`). Modules import each other by relative path (`import { useDebounce } from './hooks/useDebounce.js'`). Bare specifiers (`react`) go in a visible `<script type="importmap">` in `index.html` or an `importmap.json` file. CDN URLs are fine; there is no build step.
+2. Write `LESSON.md` in that directory (or pass `--lesson lesson.md`): the idea, how to play with the preview, what to notice, and the import map if you use one. It opens as the first tab, rendered full width, with a Rendered / Source toggle; any other `.md` file renders the same way.
+3. Optional steps: `--steps-dir`, whose *immediate* subfolders are steps sorted by name; a leading `NN-` is stripped for the title. Put `{title, note}` in `step.json` (or `_step.json` / `meta.json`); the note shows in a banner under the step buttons. Other files **override** the base set, so a step holds only the files it changes.
 4. Instantiate:
 
-       python3 new-pen.py --title "..." --description "..." \\
-         --dir ./src --steps-dir ./steps --lesson src/LESSON.md \\
+       python3 new-pen.py --title "..." --description "..." \
+         --dir ./src --steps-dir ./steps --lesson src/LESSON.md \
          -o out/index.html
 
-   `--data pen.json` also works (object with `title`, `description`, `lesson_md`, `files`, `entry`, `steps`). If `lesson_md` is set, it is materialized as the `LESSON.md` file. `--entry` defaults to `index.html`. Legacy `--html` / `--css` / `--js` still synthesize a tiny file set.
-5. Open `out/index.html`, confirm `LESSON.md` is the active rendered tab, click through the file tree and steps, confirm the preview and console, then **Reset**.
-6. Hand over `out/index.html`. It is a single static file: put it on any static hosting service to share it.
+5. Open `out/index.html`. Done when: `LESSON.md` is the active rendered tab, every file and step opens, the preview and console show the expected output, and **Reset** restores the files.
+6. Hand over `out/index.html`: one static file, servable by any static host.
 
 ## Didactic conventions
 
-- One concept per pen; one change per step. Put the complete solution in the base files; start the reader at step 1. Put the walkthrough in `LESSON.md`.
-- Everything the example depends on must be **visible in the files** (import map, imports, script and link tags). The preview is tooling: it resolves local files in the browser and transpiles JSX/TS with Babel standalone. It does not inject React or Babel into the reader's files. A short footer on the page says this.
+- One concept per pen; one change per step. Put the complete solution in the base files and start the reader at step 1.
+- Everything the example depends on is **visible in the files** (import map, imports, script and link tags). The preview only resolves local files and transpiles JSX/TS with Babel standalone; a page footer says so.
 - Comment the *why*, not the *what*. Prefer visible output (DOM plus `console.log`).
-- No frameworks unless the lesson *is* the framework. The preview iframe is sandboxed (`allow-scripts` only): no parent access, cookies, or `localStorage`.
-- The reader can edit any file, **Run** (Cmd/Ctrl+Enter), **Reset** to the original, and **Share** a URL whose hash stores the edited files. Ship the canonical files in `#pen-data`, not only in the hash.
-
-## Data format
-
-The generated page carries a `#pen-data` JSON block:
-
-```json
-{
-  "title": "…",
-  "description": "…",
-  "lesson_md": "markdown…",
-  "entry": "index.html",
-  "files": { "LESSON.md": "…", "index.html": "…", "main.jsx": "…", "hooks/useDebounce.js": "…" },
-  "steps": [{ "title": "useState", "note": "…", "files": { "App.jsx": "…" } }]
-}
-```
-
-`lesson_md`, if present, is written into `files["LESSON.md"]` (and the template does the same at runtime if the file is missing). The UI reads the file, not a separate lesson panel.
+- Use plain HTML/CSS/JS; bring in a framework when the lesson *is* the framework. The preview iframe is sandboxed (`allow-scripts` only): no parent access, cookies or `localStorage`.
+- The reader edits any file, **Run**s (Cmd/Ctrl+Enter), **Reset**s, and **Share**s a URL whose hash stores the edits. The canonical files ship in `#pen-data`.
