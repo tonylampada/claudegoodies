@@ -1,0 +1,7 @@
+{
+  "name": "devbox-packages",
+  "private": true,
+  "dependencies": {
+    "kleur": "^4.1.5"
+  }
+}

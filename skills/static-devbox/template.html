@@ -298,8 +298,8 @@
   <script type="module">
     // Runtime: run-in-linux (a thin wrapper on unkernel) and its disk image, from a CDN.
     // ?cdn=<base> points both at another copy (a local server while developing).
-    const RUNTIME = "https://cdn.jsdelivr.net/gh/tonylampada/run-in-linux@v0.1.0";
-    const DEFAULT_IMAGE = "images/pen-v1/pen-v1.json";
+    const RUNTIME = "https://cdn.jsdelivr.net/gh/tonylampada/run-in-linux@bb01569893e49bbc2adcceb02c34e260f79585b9";
+    const DEFAULT_IMAGE = "images/pen-v2/pen-v2.json";
     const PROJECT = "/home/user/project";
     const MAX_TEXT = 512 * 1024;
 
@@ -443,7 +443,7 @@
         const p = (dir === "/" ? "" : dir) + "/" + name;
         const st = mem.stat(p);
         if (!st) continue;
-        if (st.type === "dir") walk(p, out);
+        if (st.type === "dir") { if (name !== "node_modules") walk(p, out); }  // installed packages stay out of the tree
         else if (st.type === "file") out.push([p.slice(1), st.size || 0]);
       }
       return out;
@@ -787,12 +787,19 @@
       const [{ createLinux }, { MemoryFs }] = await Promise.all([import(runtime + "/src/index.js"), import("unkernel")]);
       mem = new MemoryFs();
       for (const [p, c] of Object.entries(files)) mem.writeFile("/" + p, c);
-      const linux = await createLinux({ image: imageUrl, mounts: { [PROJECT]: mem } });
+      // A failed image read (a cold CDN) silently boots unkernel's busybox base: boot once more, then give up.
+      let linux, distro = "";
+      for (let attempt = 0; attempt < 2 && !distro; attempt++) {
+        if (linux) await linux.close();
+        // net: true lets pip and npm reach their registries through this page's fetch(); nothing else.
+        linux = await createLinux({ image: imageUrl, net: data.net === true, mounts: { [PROJECT]: mem } });
+        const who = await linux.vm.exec("sh", ["-c", "test -d /usr/bin && . /etc/os-release && echo $PRETTY_NAME"]);
+        distro = who.stdout.trim();
+      }
+      if (!distro) { await linux.close(); throw new Error("image failed to load; reload the page"); }
       vm = linux.vm;
       mem.onChange(syncFromGuest);
-      const who = await vm.exec("sh", ["-c", "test -d /usr/bin && . /etc/os-release && echo $PRETTY_NAME"]);
-      const distro = who.stdout.trim() || "base system (busybox only)";
-      $("vm-status").textContent = distro + " · booted in " + ((performance.now() - t0) / 1000).toFixed(1) + " s";
+      $("vm-status").textContent = distro + " · booted in " + ((performance.now() - t0) / 1000).toFixed(1) + " s" + (data.net === true ? " · net: pip/npm only" : "");
       term.reset();
       await startShell();
       $("run").disabled = !runCmd;
